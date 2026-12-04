@@ -36,6 +36,8 @@ fun YouPage(songCount: Int, likedCount: Int, onRoute: (String) -> Unit) {
         item { LibraryTile("Antrean pemutaran", "Atur lagu berikutnya", Icons.Rounded.QueueMusic, Color(0xFF9CC9FF)) { onRoute("Queue") } }
         item { LibraryTile("Riwayat", "Musik yang baru diputar", Icons.Rounded.History, Color(0xFF9ADBC4)) { onRoute("History") } }
         item { LibraryTile("Ekualiser", "Bass, vokal, treble dan preset", Icons.Rounded.Equalizer, Color(0xFFFFC27D)) { onRoute("Equalizer") } }
+        item { LibraryTile("Gaya suara", "Atur tempo dan nada lagu", Icons.Rounded.Speed, Color(0xFF9ADBC4)) { onRoute("Tuning") } }
+        item { LibraryTile("Recap", "Ringkasan waktu mendengarkan", Icons.Rounded.AutoGraph, Color(0xFFFFC27D)) { onRoute("Recap") } }
         item { LibraryTile("Timer tidur", "Atur waktu berhenti", Icons.Rounded.Timer, Color(0xFFC5A8FF)) { onRoute("Sleep") } }
         item { LibraryTile("Pengaturan", songCount.toString() + " lagu di perangkat", Icons.Rounded.Settings, Soft) { onRoute("Settings") } }
     }
