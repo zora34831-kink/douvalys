@@ -1,0 +1,171 @@
+package com.zora.douvalys
+
+import android.media.audiofx.Equalizer
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
+import java.net.URLEncoder
+
+@Composable
+fun YouPage(songCount: Int, likedCount: Int, onRoute: (String) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        item {
+            Text("Ruang kamu", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text("Semua yang kamu butuhkan untuk menikmati musik.", color = Soft, fontSize = 13.sp)
+        }
+        item { LibraryTile("Lagu disukai", likedCount.toString() + " lagu", Icons.Rounded.Favorite, Accent) { onRoute("Liked") } }
+        item { LibraryTile("Antrean pemutaran", "Atur lagu berikutnya", Icons.Rounded.QueueMusic, Color(0xFF9CC9FF)) { onRoute("Queue") } }
+        item { LibraryTile("Riwayat", "Musik yang baru diputar", Icons.Rounded.History, Color(0xFF9ADBC4)) { onRoute("History") } }
+        item { LibraryTile("Ekualiser", "Bass, vokal, treble dan preset", Icons.Rounded.Equalizer, Color(0xFFFFC27D)) { onRoute("Equalizer") } }
+        item { LibraryTile("Timer tidur", "Atur waktu berhenti", Icons.Rounded.Timer, Color(0xFFC5A8FF)) { onRoute("Sleep") } }
+        item { LibraryTile("Pengaturan", songCount.toString() + " lagu di perangkat", Icons.Rounded.Settings, Soft) { onRoute("Settings") } }
+    }
+}
+
+@Composable
+fun QueuePage(tracks: List<AudioTrack>, current: AudioTrack?, onPlay: (AudioTrack) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Antrean pemutaran", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold) }
+        item { Text("Daftar lagu dari perangkat yang bisa diputar.", color = Soft, fontSize = 12.sp) }
+        items(tracks, key = { it.id }) { track ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (track.id == current?.id) Icon(Icons.Rounded.VolumeUp, null, tint = Accent, modifier = Modifier.size(17.dp))
+                else Spacer(Modifier.width(17.dp))
+                TrackRow(track, onPlay, track.id == current?.id)
+            }
+        }
+    }
+}
+
+@Composable
+fun HistoryPage(history: List<AudioTrack>) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Riwayat mendengarkan", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+        if (history.isEmpty()) item { Text("Lagu yang kamu putar akan muncul di sini.", color = Soft) }
+        items(history, key = { it.id }) { track -> TrackRow(track, {}) }
+    }
+}
+
+@Composable
+fun SleepTimerPage(minutes: Int, onSet: (Int) -> Unit, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Timer tidur", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Musik akan berhenti otomatis setelah waktu yang dipilih.", color = Soft, fontSize = 13.sp)
+        listOf(5, 10, 15, 30, 45, 60, 90).forEach { value ->
+            LibraryTile(value.toString() + " menit", if (minutes == value) "Sedang aktif" else "Atur timer", Icons.Rounded.Timer, if (minutes == value) Accent else Soft) { onSet(value) }
+        }
+        if (minutes > 0) TextButton(onClick = onCancel) { Text("Batalkan timer", color = Color(0xFFFF9C9C)) }
+    }
+}
+
+@Composable
+fun EqualizerPage(player: ExoPlayer) {
+    val equalizer = remember(player.audioSessionId) { runCatching { Equalizer(0, player.audioSessionId) }.getOrNull() }
+    var levels by remember(equalizer) { mutableStateOf(emptyList<Int>()) }
+    var minLevel by remember(equalizer) { mutableIntStateOf(-1500) }
+    var maxLevel by remember(equalizer) { mutableIntStateOf(1500) }
+    DisposableEffect(equalizer) {
+        if (equalizer != null) runCatching {
+            equalizer.enabled = true
+            minLevel = equalizer.bandLevelRange[0].toInt()
+            maxLevel = equalizer.bandLevelRange[1].toInt()
+            levels = (0 until equalizer.numberOfBands.toInt()).map { equalizer.getBandLevel(it.toShort()).toInt() }
+        }
+        onDispose { runCatching { equalizer?.release() } }
+    }
+    Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Ekualiser", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Efek audio perangkat. Ketersediaannya bergantung pada dukungan Android.", color = Soft, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Flat", "Bass", "Vokal", "Treble").forEach { preset ->
+                TextButton(onClick = {
+                    val values = when (preset) {
+                        "Bass" -> listOf(700, 500, 100, 0, 0)
+                        "Vokal" -> listOf(-100, 200, 500, 500, 200)
+                        "Treble" -> listOf(0, 0, 100, 500, 700)
+                        else -> List(levels.size) { 0 }
+                    }
+                    if (equalizer != null) {
+                        values.take(levels.size).forEachIndexed { index, value ->
+                            runCatching { equalizer.setBandLevel(index.toShort(), value.coerceIn(minLevel, maxLevel).toShort()) }
+                        }
+                        levels = values.take(levels.size).map { it.coerceIn(minLevel, maxLevel) }
+                    }
+                }) { Text(preset, color = Accent, fontSize = 11.sp) }
+            }
+        }
+        if (levels.isEmpty()) Text("Kontrol ekualiser belum tersedia untuk sesi audio ini.", color = Soft)
+        levels.forEachIndexed { index, level ->
+            Column {
+                Text("Band " + (index + 1) + " · " + level + " mB", color = White, fontSize = 12.sp)
+                Slider(value = level.toFloat(), onValueChange = { value ->
+                    val updated = levels.toMutableList()
+                    updated[index] = value.toInt()
+                    levels = updated
+                    runCatching { equalizer?.setBandLevel(index.toShort(), value.toInt().toShort()) }
+                }, valueRange = minLevel.toFloat()..maxLevel.toFloat())
+            }
+        }
+    }
+}
+
+@Composable
+fun LyricsPage(track: AudioTrack?, position: Long) {
+    var lyrics by remember(track?.id) { mutableStateOf("Mencari lirik...") }
+    LaunchedEffect(track?.id) {
+        val selected = track ?: return@LaunchedEffect
+        lyrics = withContext(Dispatchers.IO) {
+            runCatching {
+                val title = URLEncoder.encode(selected.title, "UTF-8")
+                val artist = URLEncoder.encode(selected.artist, "UTF-8")
+                val url = URL("https://lrclib.net/api/get?track_name=" + title + "&artist_name=" + artist + "&duration=" + (selected.duration / 1000))
+                val connection = url.openConnection()
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
+                val json = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() })
+                json.optString("syncedLyrics").ifBlank { json.optString("plainLyrics") }.ifBlank { "Lirik tidak ditemukan untuk lagu ini." }
+            }.getOrElse { "Lirik belum tersedia. Periksa koneksi internet lalu coba lagi." }
+        }
+    }
+    val lines = remember(lyrics) {
+        lyrics.lines().mapNotNull { line ->
+            val match = Regex("\\[(\\d{2}):(\\d{2})\\.(\\d{2,3})]").find(line)
+            val clean = Regex("\\[[^]]+]").replace(line, "").trim()
+            if (clean.isBlank()) null else {
+                val time = match?.let {
+                    val minute = it.groupValues[1].toLong()
+                    val second = it.groupValues[2].toLong()
+                    val fraction = it.groupValues[3].padEnd(3, '0').take(3).toLong()
+                    minute * 60000 + second * 1000 + fraction
+                } ?: -1L
+                time to clean
+            }
+        }
+    }
+    val active = lines.indexOfLast { it.first >= 0 && it.first <= position }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(26.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+        item { Text("Lirik", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+        if (track == null) item { Text("Putar lagu untuk mencari lirik.", color = Soft) }
+        else item { Text(track.title + " · " + track.artist, color = Soft, fontSize = 12.sp) }
+        items(lines.size) { index ->
+            Text(lines[index].second, color = if (index == active) White else Soft.copy(alpha = .62f), fontSize = if (index == active) 22.sp else 17.sp, fontWeight = if (index == active) FontWeight.Bold else FontWeight.Medium)
+        }
+    }
+}
