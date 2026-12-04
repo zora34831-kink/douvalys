@@ -184,3 +184,91 @@ fun PlayerTool(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Str
         Text(label, color = Soft, fontSize = 10.sp)
     }
 }
+
+@Composable
+fun PlaylistsPage(
+    playlistNames: List<String>,
+    onCreate: (String) -> Unit,
+    onOpen: (String) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Playlist kamu", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(playlistNames.size.toString() + " playlist", color = Soft, fontSize = 12.sp)
+            }
+            FilledTonalButton(onClick = { showDialog = true }) { Icon(Icons.Rounded.Add, null); Text("Buat") }
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (playlistNames.isEmpty()) item { Text("Belum ada playlist. Buat playlist pertamamu.", color = Soft) }
+            items(playlistNames, key = { it }) { title ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        LibraryTile(title, "Playlist pribadi", Icons.Rounded.QueueMusic, Accent) { onOpen(title) }
+                    }
+                    IconButton(onClick = { onDelete(title) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = Soft) }
+                }
+            }
+        }
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Playlist baru") },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama playlist") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clean = name.trim()
+                    if (clean.isNotEmpty() && clean !in playlistNames) onCreate(clean)
+                    name = ""
+                    showDialog = false
+                }) { Text("Buat") }
+            },
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Batal") } }
+        )
+    }
+}
+
+@Composable
+fun PlaylistDetailPage(
+    name: String,
+    selectedTracks: List<AudioTrack>,
+    allTracks: List<AudioTrack>,
+    onPlay: (AudioTrack) -> Unit,
+    onAdd: (Long) -> Unit,
+    onRemove: (Long) -> Unit
+) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Text(name, color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(selectedTracks.size.toString() + " lagu", color = Soft, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+        }
+        if (selectedTracks.isNotEmpty()) item {
+            Button(onClick = { selectedTracks.firstOrNull()?.let(onPlay) }) {
+                Icon(Icons.Rounded.PlayArrow, null)
+                Text("Putar playlist")
+            }
+        }
+        items(selectedTracks, key = { it.id }) { track ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { TrackRow(track, onPlay) }
+                IconButton(onClick = { onRemove(track.id) }) { Icon(Icons.Rounded.RemoveCircleOutline, null, tint = Soft) }
+            }
+        }
+        item {
+            Spacer(Modifier.height(12.dp))
+            Text("Tambahkan lagu", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Pilih lagu dari perangkat.", color = Soft, fontSize = 12.sp)
+        }
+        items(allTracks.filterNot { track -> selectedTracks.any { it.id == track.id } }, key = { it.id }) { track ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { TrackRow(track, onPlay) }
+                IconButton(onClick = { onAdd(track.id) }) { Icon(Icons.Rounded.AddCircleOutline, null, tint = Accent) }
+            }
+        }
+    }
+}
