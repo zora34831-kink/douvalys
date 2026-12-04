@@ -174,6 +174,7 @@ private fun DouvalysApp(
     val prefs = remember(context) { context.getSharedPreferences("douvalys_library", Context.MODE_PRIVATE) }
     var liked by remember { mutableStateOf(prefs.getStringSet("liked_tracks", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()) }
     var sleepMinutes by remember { mutableIntStateOf(0) }
+    var totalListenedMs by remember { mutableLongStateOf(prefs.getLong("total_listened_ms", 0L)) }
     var selectedPlaylist by remember { mutableStateOf("") }
     var playlists by remember {
         val saved = prefs.getStringSet("local_playlists", emptySet()) ?: emptySet()
@@ -201,6 +202,10 @@ private fun DouvalysApp(
         while (true) {
             playbackPosition = player.currentPosition.coerceAtLeast(0L)
             playbackDuration = player.duration.takeIf { it > 0L } ?: (current?.duration ?: 0L)
+            if (player.isPlaying) {
+                totalListenedMs += 500L
+                prefs.edit().putLong("total_listened_ms", totalListenedMs).apply()
+            }
             kotlinx.coroutines.delay(500)
         }
     }
@@ -260,6 +265,8 @@ private fun DouvalysApp(
                     "Queue" -> QueuePage(library, current, ::playTrack)
                     "Lyrics" -> LyricsPage(current, playbackPosition)
                     "Equalizer" -> EqualizerPage(player)
+                    "Tuning" -> PlaybackTuningPage(player)
+                    "Recap" -> RecapPage(totalListenedMs, prefs.getString("history_tracks", "")!!.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { id -> library.firstOrNull { it.id == id } }, liked.size)
                     "Sleep" -> SleepTimerPage(sleepMinutes, { sleepMinutes = it }, { sleepMinutes = 0 })
                     "History" -> HistoryPage(prefs.getString("history_tracks", "")!!.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { id -> library.firstOrNull { it.id == id } })
                     "Playlists" -> PlaylistsPage(
