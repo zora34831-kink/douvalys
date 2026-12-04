@@ -174,10 +174,22 @@ private fun DouvalysApp(
     val prefs = remember(context) { context.getSharedPreferences("douvalys_library", Context.MODE_PRIVATE) }
     var liked by remember { mutableStateOf(prefs.getStringSet("liked_tracks", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()) }
     var sleepMinutes by remember { mutableIntStateOf(0) }
+    var selectedPlaylist by remember { mutableStateOf("") }
+    var playlists by remember {
+        val saved = prefs.getStringSet("local_playlists", emptySet()) ?: emptySet()
+        val parsed = saved.mapNotNull { entry ->
+            val parts = entry.split("##", limit = 2)
+            if (parts.size == 2) parts[0] to parts[1].split(",").mapNotNull { it.toLongOrNull() } else null
+        }.toMap()
+        mutableStateOf(parsed)
+    }
     var playbackPosition by remember { mutableLongStateOf(0L) }
     var playbackDuration by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(liked) { prefs.edit().putStringSet("liked_tracks", liked.map { it.toString() }.toSet()).apply() }
+    LaunchedEffect(playlists) {
+        prefs.edit().putStringSet("local_playlists", playlists.map { entry -> entry.key + "##" + entry.value.joinToString(",") }.toSet()).apply()
+    }
     LaunchedEffect(sleepMinutes) {
         if (sleepMinutes > 0) {
             kotlinx.coroutines.delay(sleepMinutes * 60_000L)
@@ -250,6 +262,20 @@ private fun DouvalysApp(
                     "Equalizer" -> EqualizerPage(player)
                     "Sleep" -> SleepTimerPage(sleepMinutes, { sleepMinutes = it }, { sleepMinutes = 0 })
                     "History" -> HistoryPage(prefs.getString("history_tracks", "")!!.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { id -> library.firstOrNull { it.id == id } })
+                    "Playlists" -> PlaylistsPage(
+                        playlistNames = playlists.keys.toList(),
+                        onCreate = { name -> playlists = playlists + (name to emptyList()) },
+                        onOpen = { name -> selectedPlaylist = name; selectedTab = "PlaylistDetail" },
+                        onDelete = { name -> playlists = playlists - name }
+                    )
+                    "PlaylistDetail" -> PlaylistDetailPage(
+                        name = selectedPlaylist,
+                        selectedTracks = playlists[selectedPlaylist].orEmpty().mapNotNull { id -> library.firstOrNull { it.id == id } },
+                        allTracks = library,
+                        onPlay = ::playTrack,
+                        onAdd = { id -> playlists = playlists + (selectedPlaylist to (playlists[selectedPlaylist].orEmpty() + id)) },
+                        onRemove = { id -> playlists = playlists + (selectedPlaylist to playlists[selectedPlaylist].orEmpty().filterNot { it == id }) }
+                    )
                     else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" }, { selectedTab = "Settings" })
                 }
             }
