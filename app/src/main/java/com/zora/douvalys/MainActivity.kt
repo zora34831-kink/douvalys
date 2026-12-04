@@ -55,12 +55,12 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 
-private val Ink = Color(0xFF090A0E)
-private val Surface = Color(0xFF171920)
-private val Glass = Color(0xB8222630)
-private val Accent = Color(0xFFB7A7FF)
-private val Soft = Color(0xFF9DA1AE)
-private val White = Color(0xFFF5F4FA)
+val Ink = Color(0xFF090A0E)
+val Surface = Color(0xFF171920)
+val Glass = Color(0xB8222630)
+val Accent = Color(0xFFB7A7FF)
+val Soft = Color(0xFF9DA1AE)
+val White = Color(0xFFF5F4FA)
 
 data class AudioTrack(val id: Long, val title: String, val artist: String, val album: String, val uri: Uri, val duration: Long, val albumId: Long = -1L)
 
@@ -571,7 +571,7 @@ private fun GlassIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onC
 }
 
 @Composable
-private fun LibraryTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit = {}) {
+fun LibraryTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(43.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = .15f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint) }
         Spacer(Modifier.width(12.dp))
