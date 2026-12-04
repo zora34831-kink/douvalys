@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +44,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import coil.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -58,7 +60,7 @@ private val Accent = Color(0xFFB7A7FF)
 private val Soft = Color(0xFF9DA1AE)
 private val White = Color(0xFFF5F4FA)
 
-data class AudioTrack(val id: Long, val title: String, val artist: String, val album: String, val uri: Uri, val duration: Long)
+data class AudioTrack(val id: Long, val title: String, val artist: String, val album: String, val uri: Uri, val duration: Long, val albumId: Long = -1L)
 
 class MainActivity : ComponentActivity() {
     private var player: ExoPlayer? = null
@@ -104,7 +106,7 @@ class MainActivity : ComponentActivity() {
     private fun loadTracks(): List<AudioTrack> {
         val list = mutableListOf<AudioTrack>()
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION)
+        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.ALBUM_ID)
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
         contentResolver.query(collection, projection, selection, null, sort)?.use { cursor ->
@@ -112,10 +114,10 @@ class MainActivity : ComponentActivity() {
             val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)\n            val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
-                list += AudioTrack(id, cursor.getString(titleCol) ?: "Unknown title", cursor.getString(artistCol) ?: "Unknown artist", cursor.getString(albumCol) ?: "Unknown album", ContentUris.withAppendedId(collection, id), cursor.getLong(durationCol))
+                list += AudioTrack(id, cursor.getString(titleCol) ?: "Unknown title", cursor.getString(artistCol) ?: "Unknown artist", cursor.getString(albumCol) ?: "Unknown album", ContentUris.withAppendedId(collection, id), cursor.getLong(durationCol), cursor.getLong(albumIdCol))
             }
         }
         return list
@@ -347,8 +349,15 @@ private fun HomePage(
 
 @Composable
 private fun AlbumArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
+    val artUri = remember(track.albumId) {
+        if (track.albumId > 0L) Uri.parse("content://media/external/audio/albumart/${track.albumId}") else null
+    }
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF645B83), Color(0xFF292D3B)))), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Album, null, tint = Color.White.copy(alpha = .78f), modifier = Modifier.fillMaxSize(.42f))
+        if (artUri != null) {
+            AsyncImage(model = artUri, contentDescription = track.album, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Icon(Icons.Rounded.Album, null, tint = Color.White.copy(alpha = .78f), modifier = Modifier.fillMaxSize(.42f))
+        }
     }
 }
 
@@ -436,7 +445,7 @@ private fun TrackRow(track: AudioTrack, onPlay: (AudioTrack) -> Unit, isLiked: B
 @Composable
 private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp).clip(RoundedCornerShape(19.dp)).background(Glass).clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(39.dp).clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(listOf(Color(0xFF665C91), Color(0xFF292D3B)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Album, null, tint = White) }
+        AlbumArtwork(track, Modifier.size(39.dp).clip(RoundedCornerShape(11.dp)))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(track.title, color = White, maxLines = 1, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -492,9 +501,7 @@ private fun NowPlayingPage(
                 GlassIcon(Icons.Rounded.MoreHoriz) { }
             }
             Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF6A5C91), Color(0xFF303447), Color(0xFF171920)))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.GraphicEq, null, tint = Color.White.copy(alpha = .7f), modifier = Modifier.size(112.dp))
-            }
+            AlbumArtwork(track, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)))
             Spacer(Modifier.height(34.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
