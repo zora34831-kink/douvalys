@@ -2,6 +2,7 @@ package com.zora.douvalys
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
@@ -45,7 +46,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import coil.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -65,21 +70,33 @@ val White = Color(0xFFF5F4FA)
 data class AudioTrack(val id: Long, val title: String, val artist: String, val album: String, val uri: Uri, val duration: Long, val albumId: Long = -1L)
 
 class MainActivity : ComponentActivity() {
-    private var player: ExoPlayer? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        player = ExoPlayer.Builder(this).build()
         setContent {
+            var connectedPlayer by remember { mutableStateOf<Player?>(null) }
+            LaunchedEffect(Unit) {
+                val token = SessionToken(this@MainActivity, ComponentName(this@MainActivity, DouvalysPlaybackService::class.java))
+                val future = MediaController.Builder(this@MainActivity, token).buildAsync()
+                controllerFuture = future
+                future.addListener({
+                    connectedPlayer = runCatching { future.get() }.getOrNull()
+                }, MoreExecutors.directExecutor())
+            }
             DouvalysTheme {
-                DouvalysApp(
-                    tracks = { loadTracks() },
-                    player = player!!,
-                    hasPermission = { hasAudioPermission() },
-                    requestPermission = { request ->
-                        requestAudioPermission(request)
+                if (connectedPlayer != null) {
+                    DouvalysApp(
+                        tracks = { loadTracks() },
+                        player = connectedPlayer!!,
+                        hasPermission = { hasAudioPermission() },
+                        requestPermission = { request -> requestAudioPermission(request) }
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Accent)
                     }
-                )
+                }
             }
         }
     }
@@ -127,8 +144,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        player?.release()
-        player = null
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
         super.onDestroy()
     }
 }
@@ -144,7 +161,7 @@ private fun DouvalysTheme(content: @Composable () -> Unit) {
 @Composable
 private fun DouvalysApp(
     tracks: () -> List<AudioTrack>,
-    player: ExoPlayer,
+    player: Player,
     hasPermission: () -> Boolean,
     requestPermission: ((Boolean) -> Unit) -> Unit
 ) {
