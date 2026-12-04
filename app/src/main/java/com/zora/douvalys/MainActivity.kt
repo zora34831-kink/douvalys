@@ -18,6 +18,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -532,29 +534,90 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
 
 @Composable
 private fun BottomNavigation(selected: String, backdrop: Backdrop, onSelect: (String) -> Unit) {
-    val items = listOf(Triple("Home", Icons.Rounded.Home, "Beranda"), Triple("Search", Icons.Rounded.Search, "Cari"), Triple("Library", Icons.Rounded.LibraryMusic, "Pustaka"), Triple("You", Icons.Rounded.PersonOutline, "Kamu"))
+    val items = listOf(
+        Triple("Home", Icons.Rounded.Home, "Beranda"),
+        Triple("Search", Icons.Rounded.Search, "Cari"),
+        Triple("Library", Icons.Rounded.LibraryMusic, "Pustaka"),
+        Triple("You", Icons.Rounded.PersonOutline, "Kamu")
+    )
+
     Row(
-        Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 15.dp, vertical = 9.dp)
             .drawBackdrop(
                 backdrop = backdrop,
-                shape = { RoundedCornerShape(28.dp) },
+                shape = { RoundedCornerShape(29.dp) },
                 effects = {
-                    blur(24.dp.toPx())
-                    lens(12.dp.toPx(), 14.dp.toPx())
+                    blur(22.dp.toPx())
+                    lens(22.dp.toPx(), 28.dp.toPx())
                 },
                 highlight = { Highlight.Default },
-                onDrawSurface = { drawRect(Color(0xB81A1B25)) }
+                onDrawSurface = { drawRect(Color(0xC51A1C27)) }
             )
-            .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.SpaceAround
+            .padding(horizontal = 7.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { (key, icon, label) ->
             val active = selected == key
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onSelect(key) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, null, tint = if (active) Accent else Soft, modifier = Modifier.size(21.dp))
+            val scale by animateFloatAsState(
+                targetValue = if (active) 1.08f else 1f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
+                label = "nav-icon-scale-$key"
+            )
+            val tint = if (active) Color(0xFFEAE4FF) else Color(0xFFA4A6B4)
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(57.dp)
+                    .clip(RoundedCornerShape(21.dp))
+                    .clickable { onSelect(key) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(min = 53.dp)
+                        .height(31.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .then(
+                            if (active) Modifier.drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { RoundedCornerShape(18.dp) },
+                                effects = {
+                                    blur(10.dp.toPx())
+                                    lens(15.dp.toPx(), 20.dp.toPx())
+                                },
+                                highlight = { Highlight.Default },
+                                onDrawSurface = { drawRect(Color(0xB94C4566)) }
+                            ) else Modifier
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = tint,
+                        modifier = Modifier
+                            .size(21.dp)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                    )
+                }
                 Spacer(Modifier.height(3.dp))
-                Text(label, color = if (active) White else Soft, fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                Text(
+                    text = label,
+                    color = if (active) Color(0xFFF4F0FF) else Color(0xFF9B9EAC),
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1
+                )
             }
         }
     }
