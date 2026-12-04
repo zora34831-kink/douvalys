@@ -233,7 +233,7 @@ private fun DouvalysApp(
                     "Lyrics" -> LyricsPage(current, playbackPosition)
                     "Equalizer" -> EqualizerPage(player)
                     "Sleep" -> SleepTimerPage(sleepMinutes, { sleepMinutes = it }, { sleepMinutes = 0 })
-                    "History" -> HistoryPage(library, prefs.getString("history_tracks", "")!!.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { id -> library.firstOrNull { it.id == id } })
+                    "History" -> HistoryPage(prefs.getString("history_tracks", "")!!.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { id -> library.firstOrNull { it.id == id } })
                     else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" }, { selectedTab = "Settings" })
                 }
             }
