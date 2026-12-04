@@ -39,5 +39,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // Backdrop Liquid Glass (Apache-2.0), aligned with Kotlin 2.2.21 / Compose 1.9.4
+    implementation("io.github.kyant0:backdrop:1.0.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
