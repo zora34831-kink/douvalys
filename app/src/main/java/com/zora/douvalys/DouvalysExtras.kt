@@ -169,3 +169,17 @@ fun LyricsPage(track: AudioTrack?, position: Long) {
         }
     }
 }
+
+@Composable
+fun PlayerTool(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = Soft, fontSize = 10.sp)
+    }
+}
