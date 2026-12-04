@@ -304,6 +304,7 @@ private fun DouvalysApp(
                 onQueue = { showPlayer = false; selectedTab = "Queue" },
                 onLyrics = { showPlayer = false; selectedTab = "Lyrics" },
                 onEqualizer = { showPlayer = false; selectedTab = "Equalizer" },
+                onTuning = { showPlayer = false; selectedTab = "Tuning" },
                 onSleep = { showPlayer = false; selectedTab = "Sleep" }
             )
         }
@@ -564,7 +565,7 @@ private fun NowPlayingPage(
     track: AudioTrack, playing: Boolean, onClose: () -> Unit, onPlayPause: () -> Unit,
     onNext: () -> Unit, onPrevious: () -> Unit, isLiked: Boolean,
     position: Long, duration: Long, onSeek: (Long) -> Unit, onLike: () -> Unit,
-    onQueue: () -> Unit, onLyrics: () -> Unit, onEqualizer: () -> Unit, onSleep: () -> Unit
+    onQueue: () -> Unit, onLyrics: () -> Unit, onEqualizer: () -> Unit, onTuning: () -> Unit, onSleep: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF40385C), Color(0xFF191A25), Ink)))) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 25.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -608,6 +609,7 @@ private fun NowPlayingPage(
                 PlayerTool(Icons.Rounded.QueueMusic, "Antrean", onQueue)
                 PlayerTool(Icons.Rounded.Notes, "Lirik", onLyrics)
                 PlayerTool(Icons.Rounded.Equalizer, "Ekualiser", onEqualizer)
+                PlayerTool(Icons.Rounded.Speed, "Gaya suara", onTuning)
                 PlayerTool(Icons.Rounded.Timer, "Timer", onSleep)
             }
         }
