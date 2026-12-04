@@ -141,9 +141,9 @@ private fun DouvalysApp(
     var isPlaying by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    var liked by remember { mutableStateOf(setOf<Long>()) }
+    var liked by remember { mutableStateOf(setOf<Long>()) }\n    var playbackPosition by remember { mutableLongStateOf(0L) }\n    var playbackDuration by remember { mutableLongStateOf(0L) }
 
-    DisposableEffect(player) {
+    LaunchedEffect(player, current, isPlaying) {\n        while (true) {\n            playbackPosition = player.currentPosition.coerceAtLeast(0L)\n            playbackDuration = player.duration.takeIf { it > 0L } ?: (current?.duration ?: 0L)\n            kotlinx.coroutines.delay(500)\n        }\n    }\n\n    DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -175,7 +175,7 @@ private fun DouvalysApp(
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171822), Ink, Ink)))) {
         Column(Modifier.fillMaxSize()) {
-            AnimatedContent(targetState = selectedTab, transitionSpec = {
+            AnimatedContent(modifier = Modifier.weight(1f), targetState = selectedTab, transitionSpec = {
                 androidx.compose.animation.fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
                     androidx.compose.animation.fadeOut(tween(120))
             }, label = "tab") { tab ->
@@ -383,7 +383,7 @@ private fun NowPlayingPage(
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth().padding(bottom = 22.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Icon(Icons.Rounded.QueueMusic, null, tint = Soft)
-                Icon(Icons.Rounded.Lyrics, null, tint = Soft)
+                Icon(Icons.Rounded.Notes, null, tint = Soft)
                 Icon(Icons.Rounded.Devices, null, tint = Soft)
             }
         }
