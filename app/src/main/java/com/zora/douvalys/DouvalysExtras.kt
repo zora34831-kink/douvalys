@@ -273,3 +273,67 @@ fun PlaylistDetailPage(
         }
     }
 }
+
+@Composable
+fun PlaybackTuningPage(player: Player) {
+    var speed by remember { mutableFloatStateOf(1f) }
+    var pitch by remember { mutableFloatStateOf(1f) }
+    val presets = listOf(
+        Triple("Normal", 1f, 1f),
+        Triple("Sped up", 1.2f, 1.12f),
+        Triple("Slowed", 0.85f, 0.92f),
+        Triple("Nightcore", 1.25f, 1.2f),
+        Triple("Lo-fi", 0.92f, 0.92f)
+    )
+    fun apply(nextSpeed: Float, nextPitch: Float) {
+        speed = nextSpeed
+        pitch = nextPitch
+        player.setPlaybackParameters(androidx.media3.common.PlaybackParameters(nextSpeed, nextPitch))
+    }
+    Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+        Text("Gaya suara", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Atur tempo dan nada. Efek tambahan seperti reverb belum diterapkan pada preset ini.", color = Soft, fontSize = 12.sp)
+        presets.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { preset ->
+                    FilledTonalButton(onClick = { apply(preset.second, preset.third) }, modifier = Modifier.weight(1f)) {
+                        Text(preset.first, fontSize = 11.sp)
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Text("Kecepatan · " + String.format("%.2fx", speed), color = White, fontWeight = FontWeight.SemiBold)
+        Slider(value = speed, onValueChange = { apply(it, pitch) }, valueRange = 0.5f..2f)
+        Text("Nada · " + String.format("%.2fx", pitch), color = White, fontWeight = FontWeight.SemiBold)
+        Slider(value = pitch, onValueChange = { apply(speed, it) }, valueRange = 0.5f..2f)
+        TextButton(onClick = { apply(1f, 1f) }) { Text("Reset ke normal", color = Accent) }
+    }
+}
+
+@Composable
+fun RecapPage(totalListenedMs: Long, history: List<AudioTrack>, likedCount: Int) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("Recap musikmu", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text("Ringkasan dari aktivitas mendengarkan di perangkat ini.", color = Soft, fontSize = 12.sp)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Waktu mendengar", (totalListenedMs / 60000L).toString() + " mnt", Modifier.weight(1f))
+                StatTile("Lagu berbeda", history.map { it.id }.distinct().size.toString(), Modifier.weight(1f))
+            }
+        }
+        item { StatTile("Lagu disukai", likedCount.toString(), Modifier.fillMaxWidth()) }
+        item { Text("Baru diputar", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        items(history.take(8), key = { it.id }) { TrackRow(it, {}) }
+    }
+}
+
+@Composable
+private fun StatTile(title: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(Glass).padding(16.dp)) {
+        Text(value, color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = Soft, fontSize = 11.sp)
+    }
+}
