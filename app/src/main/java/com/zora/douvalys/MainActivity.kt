@@ -191,7 +191,7 @@ private fun DouvalysApp(
             }, label = "tab") { tab ->
                 when (tab) {
                     "Search" -> SearchPage(search, { search = it }, library.filter { it.title.contains(search, true) || it.artist.contains(search, true) }, ::playTrack)
-                    "Library" -> LibraryPage(library, liked, ::playTrack, { selectedTab = "Downloads" })
+                    "Library" -> LibraryPage(library, liked, ::playTrack, { selectedTab = "Downloads" }, { selectedTab = "Liked" })
                     "Downloads" -> SimplePage("Downloads", "Musik yang kamu simpan akan muncul di sini.", Icons.Rounded.Download)
                     "Settings" -> SettingsPage(library.size, { library = tracks() })
                     "Liked" -> LikedPage(library.filter { it.id in liked }, ::playTrack)
@@ -221,7 +221,7 @@ private fun DouvalysApp(
 @Composable
 private fun HomePage(
     tracks: List<AudioTrack>, current: AudioTrack?, playing: Boolean, liked: Set<Long>,
-    onPlay: (AudioTrack) -> Unit, onSearch: () -> Unit, onLibrary: () -> Unit
+    onPlay: (AudioTrack) -> Unit, onSearch: () -> Unit, onLibrary: () -> Unit, onSettings: () -> Unit
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
@@ -278,10 +278,10 @@ private fun SearchPage(query: String, onQuery: (String) -> Unit, tracks: List<Au
 }
 
 @Composable
-private fun LibraryPage(tracks: List<AudioTrack>, liked: Set<Long>, onPlay: (AudioTrack) -> Unit, onDownloads: () -> Unit) {
+private fun LibraryPage(tracks: List<AudioTrack>, liked: Set<Long>, onPlay: (AudioTrack) -> Unit, onDownloads: () -> Unit, onLiked: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item { Text("Your Library", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
-        item { LibraryTile("Liked songs", "${liked.size} lagu disukai", Icons.Rounded.Favorite, Accent) { onDownloads() } }
+        item { LibraryTile("Liked songs", "${liked.size} lagu disukai", Icons.Rounded.Favorite, Accent, onLiked) }
         item { LibraryTile("Downloads", "Musik offline", Icons.Rounded.Download, Color(0xFF9CC9FF), onDownloads) }
         item { LibraryTile("All songs", "${tracks.size} lagu di perangkat", Icons.Rounded.MusicNote, Color(0xFF9ADBC4)) { } }
         item { Text("On this device", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
