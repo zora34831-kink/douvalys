@@ -2,6 +2,7 @@ package com.zora.douvalys
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -151,10 +153,21 @@ private fun DouvalysApp(
     var isPlaying by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    var liked by remember { mutableStateOf(setOf<Long>()) }
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("douvalys_library", Context.MODE_PRIVATE) }
+    var liked by remember { mutableStateOf(prefs.getStringSet("liked_tracks", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()) }
+    var sleepMinutes by remember { mutableIntStateOf(0) }
     var playbackPosition by remember { mutableLongStateOf(0L) }
     var playbackDuration by remember { mutableLongStateOf(0L) }
 
+    LaunchedEffect(liked) { prefs.edit().putStringSet("liked_tracks", liked.map { it.toString() }.toSet()).apply() }
+    LaunchedEffect(sleepMinutes) {
+        if (sleepMinutes > 0) {
+            kotlinx.coroutines.delay(sleepMinutes * 60_000L)
+            player.pause()
+            sleepMinutes = 0
+        }
+    }
     LaunchedEffect(player, current, isPlaying) {
         while (true) {
             playbackPosition = player.currentPosition.coerceAtLeast(0L)
@@ -190,6 +203,8 @@ private fun DouvalysApp(
         player.prepare()
         player.play()
         current = track
+        val history = prefs.getString("history_tracks", "")!!.split(",").mapNotNull { it.toLongOrNull() }
+        prefs.edit().putString("history_tracks", (listOf(track.id) + history.filterNot { it == track.id }).take(100).joinToString(",")).apply()
         showPlayer = true
     }
 
@@ -211,8 +226,13 @@ private fun DouvalysApp(
                     "Library" -> LibraryPage(library, liked, ::playTrack, { selectedTab = "Downloads" }, { selectedTab = "Liked" })
                     "Downloads" -> SimplePage("Downloads", "Musik yang kamu simpan akan muncul di sini.", Icons.Rounded.Download)
                     "Settings" -> SettingsPage(library.size, { library = tracks() })
-                    "You" -> SettingsPage(library.size, { library = tracks() })
+                    "You" -> YouPage(library.size, liked.size) { selectedTab = it }
                     "Liked" -> LikedPage(library.filter { it.id in liked }, ::playTrack)
+                    "Queue" -> QueuePage(library, current, ::playTrack)
+                    "Lyrics" -> LyricsPage(current, playbackPosition)
+                    "Equalizer" -> EqualizerPage(player)
+                    "Sleep" -> SleepTimerPage(sleepMinutes, { sleepMinutes = it }, { sleepMinutes = 0 })
+                    "History" -> HistoryPage(library, prefs.getString("history_tracks", "")!!.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { id -> library.firstOrNull { it.id == id } })
                     else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" }, { selectedTab = "Settings" })
                 }
             }
