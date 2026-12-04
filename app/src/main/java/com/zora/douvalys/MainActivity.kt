@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -78,15 +79,18 @@ class MainActivity : ComponentActivity() {
 
     private fun requestAudioPermission(callback: (Boolean) -> Unit) {
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-        requestPermissions(arrayOf(permission), 41)
         permissionCallback = callback
+        requestPermissions(arrayOf(permission), 41)
     }
 
     private var permissionCallback: ((Boolean) -> Unit)? = null
     @Deprecated("Use Activity Result API")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 41) permissionCallback?.invoke(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        if (requestCode == 41) {
+            permissionCallback?.invoke(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            permissionCallback = null
+        }
     }
 
     private fun loadTracks(): List<AudioTrack> {
@@ -152,7 +156,11 @@ private fun DouvalysApp(
     }
 
     LaunchedEffect(Unit) {
-        if (hasPermission()) library = tracks()
+        if (hasPermission()) {
+            library = tracks()
+        } else {
+            requestPermission { granted -> if (granted) library = tracks() }
+        }
     }
 
     fun playTrack(track: AudioTrack) {
