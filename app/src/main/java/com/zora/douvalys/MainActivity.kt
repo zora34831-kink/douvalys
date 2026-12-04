@@ -116,7 +116,8 @@ class MainActivity : ComponentActivity() {
             val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)\n            val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+            val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 list += AudioTrack(id, cursor.getString(titleCol) ?: "Unknown title", cursor.getString(artistCol) ?: "Unknown artist", cursor.getString(albumCol) ?: "Unknown album", ContentUris.withAppendedId(collection, id), cursor.getLong(durationCol), cursor.getLong(albumIdCol))
@@ -446,7 +447,7 @@ private fun EmptyMusicCard(onScan: () -> Unit) {
 }
 
 @Composable
-private fun TrackRow(track: AudioTrack, onPlay: (AudioTrack) -> Unit, isLiked: Boolean = false) {
+fun TrackRow(track: AudioTrack, onPlay: (AudioTrack) -> Unit, isLiked: Boolean = false) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).clickable { onPlay(track) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(49.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFF514B72), Color(0xFF252936)))), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.MusicNote, null, tint = Color(0xFFE2DCFF), modifier = Modifier.size(23.dp))
