@@ -42,6 +42,13 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
 
 private val Ink = Color(0xFF090A0E)
 private val Surface = Color(0xFF171920)
@@ -183,7 +190,14 @@ private fun DouvalysApp(
         showPlayer = true
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171822), Ink, Ink)))) {
+    val glassBackdrop = rememberLayerBackdrop()
+
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF171822), Ink, Ink)))
+                .layerBackdrop(glassBackdrop)
+        )
         Column(Modifier.fillMaxSize()) {
             AnimatedContent(modifier = Modifier.weight(1f), targetState = selectedTab, transitionSpec = {
                 androidx.compose.animation.fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
@@ -200,7 +214,7 @@ private fun DouvalysApp(
             }
             Spacer(Modifier.weight(1f))
             if (current != null) MiniPlayer(current!!, isPlaying, { if (isPlaying) player.pause() else player.play() }, { showPlayer = true })
-            BottomNavigation(selectedTab) { selectedTab = it }
+            BottomNavigation(selectedTab, glassBackdrop) { selectedTab = it }
         }
 
         if (showPlayer && current != null) {
@@ -360,9 +374,24 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
 }
 
 @Composable
-private fun BottomNavigation(selected: String, onSelect: (String) -> Unit) {
+private fun BottomNavigation(selected: String, backdrop: Backdrop, onSelect: (String) -> Unit) {
     val items = listOf(Triple("Home", Icons.Rounded.Home, "Home"), Triple("Search", Icons.Rounded.Search, "Search"), Triple("Library", Icons.Rounded.LibraryMusic, "Library"))
-    Row(Modifier.fillMaxWidth().background(Color(0xE8101117)).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.SpaceAround) {
+    Row(
+        Modifier.fillMaxWidth()
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { RoundedCornerShape(28.dp) },
+                effects = {
+                    blur(24.dp.toPx())
+                    lens(12.dp.toPx(), 14.dp.toPx())
+                },
+                highlight = { Highlight.Default },
+                onDrawSurface = { drawRect(Color(0xB81A1B25)) }
+            )
+            .navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceAround
+    ) {
         items.forEach { (key, icon, label) ->
             val active = selected == key
             Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onSelect(key) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
