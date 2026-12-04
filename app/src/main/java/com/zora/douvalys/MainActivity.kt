@@ -1,0 +1,403 @@
+package com.zora.douvalys
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+
+private val Ink = Color(0xFF090A0E)
+private val Surface = Color(0xFF171920)
+private val Glass = Color(0xB8222630)
+private val Accent = Color(0xFFB7A7FF)
+private val Soft = Color(0xFF9DA1AE)
+private val White = Color(0xFFF5F4FA)
+
+data class AudioTrack(val id: Long, val title: String, val artist: String, val album: String, val uri: Uri, val duration: Long)
+
+class MainActivity : ComponentActivity() {
+    private var player: ExoPlayer? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        player = ExoPlayer.Builder(this).build()
+        setContent {
+            DouvalysTheme {
+                DouvalysApp(
+                    tracks = { loadTracks() },
+                    player = player!!,
+                    hasPermission = { hasAudioPermission() },
+                    requestPermission = { request ->
+                        requestAudioPermission(request)
+                    }
+                )
+            }
+        }
+    }
+
+    private fun hasAudioPermission(): Boolean {
+        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        return ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestAudioPermission(callback: (Boolean) -> Unit) {
+        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        requestPermissions(arrayOf(permission), 41)
+        permissionCallback = callback
+    }
+
+    private var permissionCallback: ((Boolean) -> Unit)? = null
+    @Deprecated("Use Activity Result API")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41) permissionCallback?.invoke(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+    }
+
+    private fun loadTracks(): List<AudioTrack> {
+        val list = mutableListOf<AudioTrack>()
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION)
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+        contentResolver.query(collection, projection, selection, null, sort)?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+            val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+            val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idCol)
+                list += AudioTrack(id, cursor.getString(titleCol) ?: "Unknown title", cursor.getString(artistCol) ?: "Unknown artist", cursor.getString(albumCol) ?: "Unknown album", ContentUris.withAppendedId(collection, id), cursor.getLong(durationCol))
+            }
+        }
+        return list
+    }
+
+    override fun onDestroy() {
+        player?.release()
+        player = null
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun DouvalysTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Ink, surface = Surface, primary = Accent, onPrimary = Ink,
+        onBackground = White, onSurface = White, secondary = Soft
+    ), content = content)
+}
+
+@Composable
+private fun DouvalysApp(
+    tracks: () -> List<AudioTrack>,
+    player: ExoPlayer,
+    hasPermission: () -> Boolean,
+    requestPermission: ((Boolean) -> Unit) -> Unit
+) {
+    var selectedTab by remember { mutableStateOf("Home") }
+    var library by remember { mutableStateOf(emptyList<AudioTrack>()) }
+    var current by remember { mutableStateOf<AudioTrack?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var showPlayer by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    var liked by remember { mutableStateOf(setOf<Long>()) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val index = player.currentMediaItemIndex
+                if (index in library.indices) current = library[index]
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    LaunchedEffect(Unit) {
+        if (hasPermission()) library = tracks()
+    }
+
+    fun playTrack(track: AudioTrack) {
+        if (library.isEmpty()) return
+        val index = library.indexOf(track).coerceAtLeast(0)
+        player.setMediaItems(library.map { MediaItem.fromUri(it.uri) }, index, 0L)
+        player.prepare()
+        player.play()
+        current = track
+        showPlayer = true
+    }
+
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171822), Ink, Ink)))) {
+        Column(Modifier.fillMaxSize()) {
+            AnimatedContent(targetState = selectedTab, transitionSpec = {
+                androidx.compose.animation.fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                    androidx.compose.animation.fadeOut(tween(120))
+            }, label = "tab") { tab ->
+                when (tab) {
+                    "Search" -> SearchPage(search, { search = it }, library.filter { it.title.contains(search, true) || it.artist.contains(search, true) }, ::playTrack)
+                    "Library" -> LibraryPage(library, liked, ::playTrack, { selectedTab = "Downloads" })
+                    "Downloads" -> SimplePage("Downloads", "Musik yang kamu simpan akan muncul di sini.", Icons.Rounded.Download)
+                    "Profile" -> SimplePage("Your space", "Pengaturan dan preferensi DOUVALYS.", Icons.Rounded.Tune)
+                    else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" })
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (current != null) MiniPlayer(current!!, isPlaying, { if (isPlaying) player.pause() else player.play() }, { showPlayer = true })
+            BottomNavigation(selectedTab) { selectedTab = it }
+        }
+
+        if (showPlayer && current != null) {
+            NowPlayingPage(
+                track = current!!, playing = isPlaying, onClose = { showPlayer = false },
+                onPlayPause = { if (isPlaying) player.pause() else player.play() },
+                onNext = { player.seekToNextMediaItem() }, onPrevious = { player.seekToPreviousMediaItem() },
+                isLiked = current!!.id in liked,
+                onLike = { liked = if (current!!.id in liked) liked - current!!.id else liked + current!!.id }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomePage(
+    tracks: List<AudioTrack>, current: AudioTrack?, playing: Boolean, liked: Set<Long>,
+    onPlay: (AudioTrack) -> Unit, onSearch: () -> Unit, onLibrary: () -> Unit
+) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("DOUVALYS", color = White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("Your sound, your space.", color = Soft, fontSize = 12.sp)
+                }
+                GlassIcon(Icons.Rounded.Search, onSearch)
+                Spacer(Modifier.width(9.dp))
+                GlassIcon(Icons.Rounded.PersonOutline) { }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("GOOD MUSIC, GOOD MOOD", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("Temukan ritmemu.", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                Text("Semua musik di satu tempat.", color = Soft, fontSize = 14.sp)
+            }
+        }
+        item {
+            Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF403A61), Color(0xFF252B43), Color(0xFF171920)))).clickable { if (current != null) onPlay(current) }, contentAlignment = Alignment.CenterStart) {
+                Column(Modifier.padding(22.dp)) {
+                    Text("YOUR LIBRARY", color = Color(0xFFD8D0FF), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(9.dp))
+                    Text("Putar musik
+favoritmu.", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (tracks.isEmpty()) "Pindai koleksi musik" else "${tracks.size} lagu tersedia", color = Color(0xFFC5C0D7), fontSize = 12.sp)
+                }
+                Icon(Icons.Rounded.GraphicEq, null, tint = Color.White.copy(alpha = .13f), modifier = Modifier.align(Alignment.CenterEnd).padding(end = 18.dp).size(104.dp))
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Recently added", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Lihat semua", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onLibrary))
+            }
+        }
+        if (tracks.isEmpty()) item { EmptyMusicCard { onLibrary() } }
+        items(tracks.take(8), key = { it.id }) { track -> TrackRow(track, onPlay, track.id in liked) }
+    }
+}
+
+@Composable
+private fun SearchPage(query: String, onQuery: (String) -> Unit, tracks: List<AudioTrack>, onPlay: (AudioTrack) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 28.dp)) {
+        Text("Search", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+        OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text("Lagu, artis, album...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = RoundedCornerShape(18.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF343743)))
+        Spacer(Modifier.height(15.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) { items(tracks, key = { it.id }) { TrackRow(it, onPlay) } }
+    }
+}
+
+@Composable
+private fun LibraryPage(tracks: List<AudioTrack>, liked: Set<Long>, onPlay: (AudioTrack) -> Unit, onDownloads: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        item { Text("Your Library", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
+        item { LibraryTile("Liked songs", "${liked.size} lagu disukai", Icons.Rounded.Favorite, Accent) { } }
+        item { LibraryTile("Downloads", "Musik offline", Icons.Rounded.Download, Color(0xFF9CC9FF), onDownloads) }
+        item { LibraryTile("All songs", "${tracks.size} lagu di perangkat", Icons.Rounded.MusicNote, Color(0xFF9ADBC4)) { } }
+        item { Text("On this device", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        items(tracks, key = { it.id }) { TrackRow(it, onPlay, it.id in liked) }
+    }
+}
+
+@Composable
+private fun SimplePage(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = Accent, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(title, color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Soft, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun EmptyMusicCard(onScan: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Rounded.LibraryMusic, null, tint = Accent, modifier = Modifier.size(34.dp))
+        Spacer(Modifier.height(10.dp))
+        Text("Belum ada musik", color = White, fontWeight = FontWeight.SemiBold)
+        Text("Izinkan akses audio untuk membaca lagu di perangkat.", color = Soft, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onScan, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink)) { Text("Buka Library") }
+    }
+}
+
+@Composable
+private fun TrackRow(track: AudioTrack, onPlay: (AudioTrack) -> Unit, isLiked: Boolean = false) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).clickable { onPlay(track) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(49.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFF514B72), Color(0xFF252936)))), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.MusicNote, null, tint = Color(0xFFE2DCFF), modifier = Modifier.size(23.dp))
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+            Text(track.artist, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+        }
+        if (isLiked) Icon(Icons.Rounded.Favorite, null, tint = Accent, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(9.dp))
+        Icon(Icons.Rounded.MoreHoriz, null, tint = Soft)
+    }
+}
+
+@Composable
+private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp).clip(RoundedCornerShape(19.dp)).background(Glass).clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(listOf(Color(0xFF665C91), Color(0xFF292D3B)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Album, null, tint = White) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = White, maxLines = 1, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(track.artist, color = Soft, maxLines = 1, fontSize = 10.sp)
+        }
+        IconButton(onClick = onToggle) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = White) }
+    }
+}
+
+@Composable
+private fun BottomNavigation(selected: String, onSelect: (String) -> Unit) {
+    val items = listOf(Triple("Home", Icons.Rounded.Home, "Home"), Triple("Search", Icons.Rounded.Search, "Search"), Triple("Library", Icons.Rounded.LibraryMusic, "Library"), Triple("Profile", Icons.Rounded.PersonOutline, "You"))
+    Row(Modifier.fillMaxWidth().background(Color(0xE8101117)).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.SpaceAround) {
+        items.forEach { (key, icon, label) ->
+            val active = selected == key
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onSelect(key) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, null, tint = if (active) Accent else Soft, modifier = Modifier.size(21.dp))
+                Spacer(Modifier.height(3.dp))
+                Text(label, color = if (active) White else Soft, fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingPage(
+    track: AudioTrack, playing: Boolean, onClose: () -> Unit, onPlayPause: () -> Unit,
+    onNext: () -> Unit, onPrevious: () -> Unit, isLiked: Boolean, onLike: () -> Unit
+) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF40385C), Color(0xFF191A25), Ink)))) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 25.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassIcon(Icons.Rounded.KeyboardArrowDown, onClose)
+                Spacer(Modifier.weight(1f))
+                Text("NOW PLAYING", color = White.copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                GlassIcon(Icons.Rounded.MoreHoriz) { }
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF6A5C91), Color(0xFF303447), Color(0xFF171920)))), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.GraphicEq, null, tint = Color.White.copy(alpha = .7f), modifier = Modifier.size(112.dp))
+            }
+            Spacer(Modifier.height(34.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = Soft, fontSize = 14.sp, maxLines = 1)
+                }
+                IconButton(onClick = onLike) { Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (isLiked) Accent else Soft) }
+            }
+            Spacer(Modifier.height(18.dp))
+            LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = Accent, trackColor = Color.White.copy(alpha = .13f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("0:00", color = Soft, fontSize = 10.sp)
+                Text(formatDuration(track.duration), color = Soft, fontSize = 10.sp)
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onPrevious) { Icon(Icons.Rounded.SkipPrevious, null, tint = White, modifier = Modifier.size(32.dp)) }
+                IconButton(onClick = onPlayPause, modifier = Modifier.size(70.dp).clip(CircleShape).background(Accent)) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Ink, modifier = Modifier.size(35.dp)) }
+                IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, null, tint = White, modifier = Modifier.size(32.dp)) }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(bottom = 22.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Icon(Icons.Rounded.QueueMusic, null, tint = Soft)
+                Icon(Icons.Rounded.Lyrics, null, tint = Soft)
+                Icon(Icons.Rounded.Devices, null, tint = Soft)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Box(Modifier.size(42.dp).clip(CircleShape).background(Glass).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, null, tint = White, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun LibraryTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(43.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = .15f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) { Text(title, color = White, fontWeight = FontWeight.SemiBold); Text(subtitle, color = Soft, fontSize = 11.sp) }
+        Icon(Icons.Rounded.ChevronRight, null, tint = Soft)
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    val total = ms / 1000
+    return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
+}
