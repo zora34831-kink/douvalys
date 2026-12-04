@@ -251,7 +251,11 @@ private fun DouvalysApp(
                 position = playbackPosition,
                 duration = playbackDuration,
                 onSeek = { player.seekTo(it) },
-                onLike = { liked = if (current!!.id in liked) liked - current!!.id else liked + current!!.id }
+                onLike = { liked = if (current!!.id in liked) liked - current!!.id else liked + current!!.id },
+                onQueue = { showPlayer = false; selectedTab = "Queue" },
+                onLyrics = { showPlayer = false; selectedTab = "Lyrics" },
+                onEqualizer = { showPlayer = false; selectedTab = "Equalizer" },
+                onSleep = { showPlayer = false; selectedTab = "Sleep" }
             )
         }
     }
@@ -510,7 +514,8 @@ private fun BottomNavigation(selected: String, backdrop: Backdrop, onSelect: (St
 private fun NowPlayingPage(
     track: AudioTrack, playing: Boolean, onClose: () -> Unit, onPlayPause: () -> Unit,
     onNext: () -> Unit, onPrevious: () -> Unit, isLiked: Boolean,
-    position: Long, duration: Long, onSeek: (Long) -> Unit, onLike: () -> Unit
+    position: Long, duration: Long, onSeek: (Long) -> Unit, onLike: () -> Unit,
+    onQueue: () -> Unit, onLyrics: () -> Unit, onEqualizer: () -> Unit, onSleep: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF40385C), Color(0xFF191A25), Ink)))) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 25.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -550,10 +555,11 @@ private fun NowPlayingPage(
                 IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, null, tint = White, modifier = Modifier.size(32.dp)) }
             }
             Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth().padding(bottom = 22.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Icon(Icons.Rounded.QueueMusic, null, tint = Soft)
-                Icon(Icons.Rounded.Notes, null, tint = Soft)
-                Icon(Icons.Rounded.Devices, null, tint = Soft)
+            Row(Modifier.fillMaxWidth().padding(bottom = 22.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                PlayerTool(Icons.Rounded.QueueMusic, "Antrean", onQueue)
+                PlayerTool(Icons.Rounded.Notes, "Lirik", onLyrics)
+                PlayerTool(Icons.Rounded.Equalizer, "Ekualiser", onEqualizer)
+                PlayerTool(Icons.Rounded.Timer, "Timer", onSleep)
             }
         }
     }
