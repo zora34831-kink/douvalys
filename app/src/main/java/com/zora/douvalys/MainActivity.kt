@@ -141,9 +141,19 @@ private fun DouvalysApp(
     var isPlaying by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    var liked by remember { mutableStateOf(setOf<Long>()) }\n    var playbackPosition by remember { mutableLongStateOf(0L) }\n    var playbackDuration by remember { mutableLongStateOf(0L) }
+    var liked by remember { mutableStateOf(setOf<Long>()) }
+    var playbackPosition by remember { mutableLongStateOf(0L) }
+    var playbackDuration by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(player, current, isPlaying) {\n        while (true) {\n            playbackPosition = player.currentPosition.coerceAtLeast(0L)\n            playbackDuration = player.duration.takeIf { it > 0L } ?: (current?.duration ?: 0L)\n            kotlinx.coroutines.delay(500)\n        }\n    }\n\n    DisposableEffect(player) {
+    LaunchedEffect(player, current, isPlaying) {
+        while (true) {
+            playbackPosition = player.currentPosition.coerceAtLeast(0L)
+            playbackDuration = player.duration.takeIf { it > 0L } ?: (current?.duration ?: 0L)
+            kotlinx.coroutines.delay(500)
+        }
+    }
+
+    DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
