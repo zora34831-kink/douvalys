@@ -193,8 +193,9 @@ private fun DouvalysApp(
                     "Search" -> SearchPage(search, { search = it }, library.filter { it.title.contains(search, true) || it.artist.contains(search, true) }, ::playTrack)
                     "Library" -> LibraryPage(library, liked, ::playTrack, { selectedTab = "Downloads" })
                     "Downloads" -> SimplePage("Downloads", "Musik yang kamu simpan akan muncul di sini.", Icons.Rounded.Download)
-                    "Profile" -> SimplePage("Your space", "Pengaturan dan preferensi DOUVALYS.", Icons.Rounded.Tune)
-                    else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" })
+                    "Settings" -> SettingsPage(library.size, { library = tracks() })
+                    "Liked" -> LikedPage(library.filter { it.id in liked }, ::playTrack)
+                    else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" }, { selectedTab = "Settings" })
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -231,7 +232,7 @@ private fun HomePage(
                 }
                 GlassIcon(Icons.Rounded.Search, onSearch)
                 Spacer(Modifier.width(9.dp))
-                GlassIcon(Icons.Rounded.PersonOutline) { }
+                GlassIcon(Icons.Rounded.PersonOutline, onSettings)
             }
         }
         item {
@@ -280,11 +281,30 @@ private fun SearchPage(query: String, onQuery: (String) -> Unit, tracks: List<Au
 private fun LibraryPage(tracks: List<AudioTrack>, liked: Set<Long>, onPlay: (AudioTrack) -> Unit, onDownloads: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item { Text("Your Library", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
-        item { LibraryTile("Liked songs", "${liked.size} lagu disukai", Icons.Rounded.Favorite, Accent) { } }
+        item { LibraryTile("Liked songs", "${liked.size} lagu disukai", Icons.Rounded.Favorite, Accent) { onDownloads() } }
         item { LibraryTile("Downloads", "Musik offline", Icons.Rounded.Download, Color(0xFF9CC9FF), onDownloads) }
         item { LibraryTile("All songs", "${tracks.size} lagu di perangkat", Icons.Rounded.MusicNote, Color(0xFF9ADBC4)) { } }
         item { Text("On this device", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
         items(tracks, key = { it.id }) { TrackRow(it, onPlay, it.id in liked) }
+    }
+}
+
+@Composable
+private fun SettingsPage(songCount: Int, onRescan: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text("Settings", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
+        item { LibraryTile("Scan music library", "$songCount lagu ditemukan di perangkat", Icons.Rounded.Refresh, Accent, onRescan) }
+        item { LibraryTile("Audio output", "Pemutaran melalui perangkat ini", Icons.Rounded.Speaker, Color(0xFF9CC9FF)) }
+        item { LibraryTile("About DOUVALYS", "Version 1.0.0 · com.zora.douvalys", Icons.Rounded.Info, Color(0xFF9ADBC4)) }
+    }
+}
+
+@Composable
+private fun LikedPage(tracks: List<AudioTrack>, onPlay: (AudioTrack) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Liked songs", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
+        if (tracks.isEmpty()) item { Text("Lagu yang kamu sukai akan muncul di sini.", color = Soft) }
+        items(tracks, key = { it.id }) { TrackRow(it, onPlay, true) }
     }
 }
 
@@ -342,7 +362,7 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
 
 @Composable
 private fun BottomNavigation(selected: String, onSelect: (String) -> Unit) {
-    val items = listOf(Triple("Home", Icons.Rounded.Home, "Home"), Triple("Search", Icons.Rounded.Search, "Search"), Triple("Library", Icons.Rounded.LibraryMusic, "Library"), Triple("Profile", Icons.Rounded.PersonOutline, "You"))
+    val items = listOf(Triple("Home", Icons.Rounded.Home, "Home"), Triple("Search", Icons.Rounded.Search, "Search"), Triple("Library", Icons.Rounded.LibraryMusic, "Library"))
     Row(Modifier.fillMaxWidth().background(Color(0xE8101117)).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.SpaceAround) {
         items.forEach { (key, icon, label) ->
             val active = selected == key
