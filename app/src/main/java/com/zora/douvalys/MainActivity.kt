@@ -208,6 +208,9 @@ private fun DouvalysApp(
                 onPlayPause = { if (isPlaying) player.pause() else player.play() },
                 onNext = { player.seekToNextMediaItem() }, onPrevious = { player.seekToPreviousMediaItem() },
                 isLiked = current!!.id in liked,
+                position = playbackPosition,
+                duration = playbackDuration,
+                onSeek = { player.seekTo(it) },
                 onLike = { liked = if (current!!.id in liked) liked - current!!.id else liked + current!!.id }
             )
         }
@@ -355,7 +358,8 @@ private fun BottomNavigation(selected: String, onSelect: (String) -> Unit) {
 @Composable
 private fun NowPlayingPage(
     track: AudioTrack, playing: Boolean, onClose: () -> Unit, onPlayPause: () -> Unit,
-    onNext: () -> Unit, onPrevious: () -> Unit, isLiked: Boolean, onLike: () -> Unit
+    onNext: () -> Unit, onPrevious: () -> Unit, isLiked: Boolean,
+    position: Long, duration: Long, onSeek: (Long) -> Unit, onLike: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF40385C), Color(0xFF191A25), Ink)))) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 25.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -379,10 +383,16 @@ private fun NowPlayingPage(
                 IconButton(onClick = onLike) { Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (isLiked) Accent else Soft) }
             }
             Spacer(Modifier.height(18.dp))
-            LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = Accent, trackColor = Color.White.copy(alpha = .13f))
+            Slider(
+                value = if (duration > 0L) position.coerceIn(0L, duration).toFloat() else 0f,
+                onValueChange = { onSeek(it.toLong()) },
+                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                modifier = Modifier.fillMaxWidth().height(30.dp),
+                colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = Color.White.copy(alpha = .16f))
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("0:00", color = Soft, fontSize = 10.sp)
-                Text(formatDuration(track.duration), color = Soft, fontSize = 10.sp)
+                Text(formatDuration(position), color = Soft, fontSize = 10.sp)
+                Text(formatDuration(duration), color = Soft, fontSize = 10.sp)
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
