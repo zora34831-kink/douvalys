@@ -16,7 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.Player
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -77,8 +77,8 @@ fun SleepTimerPage(minutes: Int, onSet: (Int) -> Unit, onCancel: () -> Unit) {
 }
 
 @Composable
-fun EqualizerPage(player: ExoPlayer) {
-    val equalizer = remember(player.audioSessionId) { runCatching { Equalizer(0, player.audioSessionId) }.getOrNull() }
+fun EqualizerPage(player: Player) {
+    val equalizer = remember(player) { runCatching { Equalizer(0, 0) }.getOrNull() }
     var levels by remember(equalizer) { mutableStateOf(emptyList<Int>()) }
     var minLevel by remember(equalizer) { mutableIntStateOf(-1500) }
     var maxLevel by remember(equalizer) { mutableIntStateOf(1500) }
