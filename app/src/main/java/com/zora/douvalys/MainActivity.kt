@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
 
     private var permissionCallback: ((Boolean) -> Unit)? = null
     @Deprecated("Use Activity Result API")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41) {
             permissionCallback?.invoke(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
@@ -247,8 +247,7 @@ private fun HomePage(
                 Column(Modifier.padding(22.dp)) {
                     Text("YOUR LIBRARY", color = Color(0xFFD8D0FF), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(9.dp))
-                    Text("Putar musik
-favoritmu.", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
+                    Text("Putar musik\nfavoritmu.", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
                     Spacer(Modifier.height(12.dp))
                     Text(if (tracks.isEmpty()) "Pindai koleksi musik" else "${tracks.size} lagu tersedia", color = Color(0xFFC5C0D7), fontSize = 12.sp)
                 }
