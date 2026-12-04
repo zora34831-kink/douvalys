@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -208,6 +209,7 @@ private fun DouvalysApp(
                     "Library" -> LibraryPage(library, liked, ::playTrack, { selectedTab = "Downloads" }, { selectedTab = "Liked" })
                     "Downloads" -> SimplePage("Downloads", "Musik yang kamu simpan akan muncul di sini.", Icons.Rounded.Download)
                     "Settings" -> SettingsPage(library.size, { library = tracks() })
+                    "You" -> SettingsPage(library.size, { library = tracks() })
                     "Liked" -> LikedPage(library.filter { it.id in liked }, ::playTrack)
                     else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" }, { selectedTab = "Settings" })
                 }
@@ -237,12 +239,19 @@ private fun HomePage(
     tracks: List<AudioTrack>, current: AudioTrack?, playing: Boolean, liked: Set<Long>,
     onPlay: (AudioTrack) -> Unit, onSearch: () -> Unit, onLibrary: () -> Unit, onSettings: () -> Unit
 ) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+    var mood by remember { mutableStateOf("Semua") }
+    val moods = listOf("Semua", "Senang", "Bersantai", "Mengisi energi", "Perjalanan")
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 30.dp, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
+    ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("DOUVALYS", color = White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("Your sound, your space.", color = Soft, fontSize = 12.sp)
+                    Text("DOUVALYS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.4.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Selamat datang kembali", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
                 GlassIcon(Icons.Rounded.Search, onSearch)
                 Spacer(Modifier.width(9.dp))
@@ -250,32 +259,96 @@ private fun HomePage(
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("GOOD MUSIC, GOOD MOOD", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("Temukan ritmemu.", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                Text("Semua musik di satu tempat.", color = Soft, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Sering diputar", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Putar semua", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable { tracks.firstOrNull()?.let(onPlay) })
+            }
+        }
+        if (tracks.isEmpty()) {
+            item { EmptyMusicCard(onLibrary) }
+        } else {
+            items(tracks.take(6).chunked(2)) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { track ->
+                        Row(
+                            Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF1B1D25)).clickable { onPlay(track) }.padding(7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AlbumArtwork(track, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)))
+                            Spacer(Modifier.width(9.dp))
+                            Text(track.title, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
         item {
-            Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF403A61), Color(0xFF252B43), Color(0xFF171920)))).clickable { if (current != null) onPlay(current) }, contentAlignment = Alignment.CenterStart) {
-                Column(Modifier.padding(22.dp)) {
-                    Text("YOUR LIBRARY", color = Color(0xFFD8D0FF), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(9.dp))
-                    Text("Putar musik\nfavoritmu.", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text(if (tracks.isEmpty()) "Pindai koleksi musik" else "${tracks.size} lagu tersedia", color = Color(0xFFC5C0D7), fontSize = 12.sp)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF29243A), Color(0xFF1C202B))))
+                    .padding(17.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color(0xFFFFA45B), modifier = Modifier.size(34.dp))
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Ruang musikmu", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(if (tracks.isEmpty()) "Tambahkan musik untuk memulai." else "${tracks.size} lagu siap menemani harimu.", color = Soft, fontSize = 11.sp)
                 }
-                Icon(Icons.Rounded.GraphicEq, null, tint = Color.White.copy(alpha = .13f), modifier = Modifier.align(Alignment.CenterEnd).padding(end = 18.dp).size(104.dp))
+                Icon(Icons.Rounded.ChevronRight, null, tint = Soft)
+            }
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(moods) { item ->
+                    val selected = mood == item
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(if (selected) Color(0xFFEDEAF7) else Color(0xFF20222B))
+                            .clickable { mood = item }
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text(item, color = if (selected) Ink else White, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
             }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Recently added", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Lanjutkan", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("Lihat semua", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onLibrary))
             }
         }
-        if (tracks.isEmpty()) item { EmptyMusicCard { onLibrary() } }
-        items(tracks.take(8), key = { it.id }) { track -> TrackRow(track, onPlay, track.id in liked) }
+        if (tracks.isNotEmpty()) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                    items(tracks.take(10), key = { it.id }) { track ->
+                        Column(Modifier.width(154.dp).clickable { onPlay(track) }) {
+                            AlbumArtwork(track, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(21.dp)))
+                            Spacer(Modifier.height(9.dp))
+                            Text(track.title, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, color = Soft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Pustaka musik", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Buka", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onLibrary))
+            }
+        }
+        items(tracks.take(5), key = { it.id }) { track -> TrackRow(track, onPlay, track.id in liked) }
+    }
+}
+
+@Composable
+private fun AlbumArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
+    Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF645B83), Color(0xFF292D3B)))), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Album, null, tint = Color.White.copy(alpha = .78f), modifier = Modifier.fillMaxSize(.42f))
     }
 }
 
@@ -375,7 +448,7 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
 
 @Composable
 private fun BottomNavigation(selected: String, backdrop: Backdrop, onSelect: (String) -> Unit) {
-    val items = listOf(Triple("Home", Icons.Rounded.Home, "Home"), Triple("Search", Icons.Rounded.Search, "Search"), Triple("Library", Icons.Rounded.LibraryMusic, "Library"))
+    val items = listOf(Triple("Home", Icons.Rounded.Home, "Beranda"), Triple("Search", Icons.Rounded.Search, "Cari"), Triple("Library", Icons.Rounded.LibraryMusic, "Pustaka"), Triple("You", Icons.Rounded.PersonOutline, "Kamu"))
     Row(
         Modifier.fillMaxWidth()
             .drawBackdrop(
