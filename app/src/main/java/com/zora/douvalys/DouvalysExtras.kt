@@ -32,6 +32,7 @@ fun YouPage(songCount: Int, likedCount: Int, onRoute: (String) -> Unit) {
             Text("Semua yang kamu butuhkan untuk menikmati musik.", color = Soft, fontSize = 13.sp)
         }
         item { LibraryTile("Lagu disukai", likedCount.toString() + " lagu", Icons.Rounded.Favorite, Accent) { onRoute("Liked") } }
+        item { LibraryTile("Playlist", "Buat dan susun playlist pribadi", Icons.Rounded.PlaylistPlay, Color(0xFFB8A5FF)) { onRoute("Playlists") } }
         item { LibraryTile("Antrean pemutaran", "Atur lagu berikutnya", Icons.Rounded.QueueMusic, Color(0xFF9CC9FF)) { onRoute("Queue") } }
         item { LibraryTile("Riwayat", "Musik yang baru diputar", Icons.Rounded.History, Color(0xFF9ADBC4)) { onRoute("History") } }
         item { LibraryTile("Ekualiser", "Bass, vokal, treble dan preset", Icons.Rounded.Equalizer, Color(0xFFFFC27D)) { onRoute("Equalizer") } }
