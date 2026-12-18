@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.zora.douvalys"
+    namespace = "dovyal.music"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.zora.douvalys"
+        applicationId = "dovyal.music"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
