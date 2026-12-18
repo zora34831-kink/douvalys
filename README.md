@@ -1,15 +1,21 @@
-# DOUVALYS
+# DovyaL Music
 
-Android music player — version **1.0.0**.
+Aplikasi pemutar musik Android native.
 
-- Package: `com.zora.douvalys`
+- Nama aplikasi: **DovyaL Music**
+- Nama APK: **DovyaL.apk**
+- Application ID: `dovyal.music`
 - Kotlin + Jetpack Compose
-- Media3 ExoPlayer playback engine
-- Dark interface with soft glass surfaces
-- Local audio library and search
-- Home / Search / Library / You navigation
+- Media3 ExoPlayer + MediaSession
+- Pustaka musik lokal, pencarian, pemutar latar belakang, antrean, lirik, daftar putar, favorit, pengatur waktu, dan pengaturan audio.
+- Antarmuka orisinal dengan permukaan liquid-glass.
+
+## Fondasi dan lisensi
+
+Aplikasi ini memakai pustaka Android open-source (AndroidX, Jetpack Compose, Media3, Coil, dan Backdrop). Referensi fitur pemutar lokal: [Metro](https://github.com/MuntashirAkon/Metro) (GPL-3.0). Kode Metro tidak disalin ke aplikasi ini pada tahap identitas awal; jika kode GPL diintegrasikan, lisensi dan atribusi serta distribusi source yang sesuai akan dipertahankan.
 
 ## Build
-Run `gradle :app:assembleDebug` with JDK 17 and Android SDK 36.
 
-This is the first working foundation. The Auvalys APK is being used as a product reference for navigation and feature discovery; DOUVALYS uses its own implementation and original visual assets.
+Jalankan `gradle :app:assembleDebug` dengan JDK 17 dan Android SDK 36.
+
+APK debug dihasilkan di `app/build/outputs/apk/debug/app-debug.apk`.
