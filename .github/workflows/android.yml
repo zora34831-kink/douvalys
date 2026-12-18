@@ -1,4 +1,4 @@
-name: DOUVALYS APK
+name: DovyaL APK
 on:
   push:
     branches: [ main ]
@@ -20,10 +20,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Build DOUVALYS
+      - name: Build DovyaL
         run: gradle :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DOUVALYS-1.0.0
+          name: DovyaL-1.0.0
           path: app/build/outputs/apk/debug/app-debug.apk
