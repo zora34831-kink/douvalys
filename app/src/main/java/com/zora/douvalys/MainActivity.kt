@@ -1,4 +1,4 @@
-package com.zora.douvalys
+package dovyal.music
 
 import android.Manifest
 import android.content.ContentUris
@@ -78,16 +78,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             var connectedPlayer by remember { mutableStateOf<Player?>(null) }
             LaunchedEffect(Unit) {
-                val token = SessionToken(this@MainActivity, ComponentName(this@MainActivity, DouvalysPlaybackService::class.java))
+                val token = SessionToken(this@MainActivity, ComponentName(this@MainActivity, DovyaLPlaybackService::class.java))
                 val future = MediaController.Builder(this@MainActivity, token).buildAsync()
                 controllerFuture = future
                 future.addListener({
                     connectedPlayer = runCatching { future.get() }.getOrNull()
                 }, MoreExecutors.directExecutor())
             }
-            DouvalysTheme {
+            DovyaLTheme {
                 if (connectedPlayer != null) {
-                    DouvalysApp(
+                    DovyaLApp(
                         tracks = { loadTracks() },
                         player = connectedPlayer!!,
                         hasPermission = { hasAudioPermission() },
@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun DouvalysTheme(content: @Composable () -> Unit) {
+private fun DovyaLTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = Surface, primary = Accent, onPrimary = Ink,
         onBackground = White, onSurface = White, secondary = Soft
@@ -160,20 +160,20 @@ private fun DouvalysTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DouvalysApp(
+private fun DovyaLApp(
     tracks: () -> List<AudioTrack>,
     player: Player,
     hasPermission: () -> Boolean,
     requestPermission: ((Boolean) -> Unit) -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf("Home") }
+    var selectedTab by remember { mutableStateOf("Beranda") }
     var library by remember { mutableStateOf(emptyList<AudioTrack>()) }
     var current by remember { mutableStateOf<AudioTrack?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("douvalys_library", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences("dovyal_music_library", Context.MODE_PRIVATE) }
     var liked by remember { mutableStateOf(prefs.getStringSet("liked_tracks", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()) }
     var sleepMinutes by remember { mutableIntStateOf(0) }
     var totalListenedMs by remember { mutableLongStateOf(prefs.getLong("total_listened_ms", 0L)) }
@@ -258,10 +258,10 @@ private fun DouvalysApp(
                     androidx.compose.animation.fadeOut(tween(120))
             }, label = "tab") { tab ->
                 when (tab) {
-                    "Search" -> SearchPage(search, { search = it }, library.filter { it.title.contains(search, true) || it.artist.contains(search, true) }, ::playTrack)
-                    "Library" -> LibraryPage(library, liked, ::playTrack, { selectedTab = "Downloads" }, { selectedTab = "Liked" })
-                    "Downloads" -> SimplePage("Downloads", "Musik yang kamu simpan akan muncul di sini.", Icons.Rounded.Download)
-                    "Settings" -> SettingsPage(library.size, { library = tracks() })
+                    "Cari" -> CariPage(search, { search = it }, library.filter { it.title.contains(search, true) || it.artist.contains(search, true) }, ::playTrack)
+                    "Pustaka" -> PustakaPage(library, liked, ::playTrack, { selectedTab = "Unduhan" }, { selectedTab = "Liked" })
+                    "Unduhan" -> SimplePage("Unduhan", "Musik yang kamu simpan akan muncul di sini.", Icons.Rounded.Download)
+                    "Pengaturan" -> PengaturanPage(library.size, { library = tracks() })
                     "You" -> YouPage(library.size, liked.size) { selectedTab = it }
                     "Liked" -> LikedPage(library.filter { it.id in liked }, ::playTrack)
                     "Queue" -> QueuePage(library, current, ::playTrack)
@@ -285,7 +285,7 @@ private fun DouvalysApp(
                         onAdd = { id -> playlists = playlists + (selectedPlaylist to (playlists[selectedPlaylist].orEmpty() + id)) },
                         onRemove = { id -> playlists = playlists + (selectedPlaylist to playlists[selectedPlaylist].orEmpty().filterNot { it == id }) }
                     )
-                    else -> HomePage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Search" }, { selectedTab = "Library" }, { selectedTab = "Settings" })
+                    else -> BerandaPage(library, current, isPlaying, liked, ::playTrack, { selectedTab = "Cari" }, { selectedTab = "Pustaka" }, { selectedTab = "Pengaturan" })
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -314,9 +314,9 @@ private fun DouvalysApp(
 }
 
 @Composable
-private fun HomePage(
+private fun BerandaPage(
     tracks: List<AudioTrack>, current: AudioTrack?, playing: Boolean, liked: Set<Long>,
-    onPlay: (AudioTrack) -> Unit, onSearch: () -> Unit, onLibrary: () -> Unit, onSettings: () -> Unit
+    onPlay: (AudioTrack) -> Unit, onCari: () -> Unit, onPustaka: () -> Unit, onPengaturan: () -> Unit
 ) {
     var mood by remember { mutableStateOf("Semua") }
     val moods = listOf("Semua", "Senang", "Bersantai", "Mengisi energi", "Perjalanan")
@@ -328,13 +328,13 @@ private fun HomePage(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("DOUVALYS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.4.sp)
+                    Text("DovyaL Music", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.4.sp)
                     Spacer(Modifier.height(8.dp))
                     Text("Selamat datang kembali", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                GlassIcon(Icons.Rounded.Search, onSearch)
+                GlassIcon(Icons.Rounded.Cari, onCari)
                 Spacer(Modifier.width(9.dp))
-                GlassIcon(Icons.Rounded.PersonOutline, onSettings)
+                GlassIcon(Icons.Rounded.PersonOutline, onPengaturan)
             }
         }
         item {
@@ -344,7 +344,7 @@ private fun HomePage(
             }
         }
         if (tracks.isEmpty()) {
-            item { EmptyMusicCard(onLibrary) }
+            item { EmptyMusicCard(onPustaka) }
         } else {
             items(tracks.take(6).chunked(2)) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -397,7 +397,7 @@ private fun HomePage(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Lanjutkan", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("Lihat semua", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onLibrary))
+                Text("Lihat semua", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onPustaka))
             }
         }
         if (tracks.isNotEmpty()) {
@@ -417,7 +417,7 @@ private fun HomePage(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Pustaka musik", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("Buka", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onLibrary))
+                Text("Buka", color = Accent, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onPustaka))
             }
         }
         items(tracks.take(5), key = { it.id }) { track -> TrackRow(track, onPlay, track.id in liked) }
@@ -439,42 +439,42 @@ private fun AlbumArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SearchPage(query: String, onQuery: (String) -> Unit, tracks: List<AudioTrack>, onPlay: (AudioTrack) -> Unit) {
+private fun CariPage(query: String, onQuery: (String) -> Unit, tracks: List<AudioTrack>, onPlay: (AudioTrack) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 28.dp)) {
-        Text("Search", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Text("Cari", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(18.dp))
-        OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text("Lagu, artis, album...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = RoundedCornerShape(18.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF343743)))
+        OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text("Lagu, artis, album...") }, leadingIcon = { Icon(Icons.Rounded.Cari, null) }, singleLine = true, shape = RoundedCornerShape(18.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF343743)))
         Spacer(Modifier.height(15.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) { items(tracks, key = { it.id }) { TrackRow(it, onPlay) } }
     }
 }
 
 @Composable
-private fun LibraryPage(tracks: List<AudioTrack>, liked: Set<Long>, onPlay: (AudioTrack) -> Unit, onDownloads: () -> Unit, onLiked: () -> Unit) {
+private fun PustakaPage(tracks: List<AudioTrack>, liked: Set<Long>, onPlay: (AudioTrack) -> Unit, onUnduhan: () -> Unit, onLiked: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        item { Text("Your Library", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
-        item { LibraryTile("Liked songs", "${liked.size} lagu disukai", Icons.Rounded.Favorite, Accent, onLiked) }
-        item { LibraryTile("Downloads", "Musik offline", Icons.Rounded.Download, Color(0xFF9CC9FF), onDownloads) }
-        item { LibraryTile("All songs", "${tracks.size} lagu di perangkat", Icons.Rounded.MusicNote, Color(0xFF9ADBC4)) { } }
-        item { Text("On this device", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        item { Text("Pustaka musik", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
+        item { PustakaTile("Lagu disukai", "${liked.size} lagu disukai", Icons.Rounded.Favorite, Accent, onLiked) }
+        item { PustakaTile("Unduhan", "Musik offline", Icons.Rounded.Download, Color(0xFF9CC9FF), onUnduhan) }
+        item { PustakaTile("Semua lagu", "${tracks.size} lagu di perangkat", Icons.Rounded.MusicNote, Color(0xFF9ADBC4)) { } }
+        item { Text("Di perangkat ini", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
         items(tracks, key = { it.id }) { TrackRow(it, onPlay, it.id in liked) }
     }
 }
 
 @Composable
-private fun SettingsPage(songCount: Int, onRescan: () -> Unit) {
+private fun PengaturanPage(songCount: Int, onRescan: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Text("Settings", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
-        item { LibraryTile("Scan music library", "$songCount lagu ditemukan di perangkat", Icons.Rounded.Refresh, Accent, onRescan) }
-        item { LibraryTile("Audio output", "Pemutaran melalui perangkat ini", Icons.Rounded.Speaker, Color(0xFF9CC9FF)) }
-        item { LibraryTile("About DOUVALYS", "Version 1.0.0 · com.zora.douvalys", Icons.Rounded.Info, Color(0xFF9ADBC4)) }
+        item { Text("Pengaturan", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
+        item { PustakaTile("Scan music library", "$songCount lagu ditemukan di perangkat", Icons.Rounded.Refresh, Accent, onRescan) }
+        item { PustakaTile("Audio output", "Pemutaran melalui perangkat ini", Icons.Rounded.Speaker, Color(0xFF9CC9FF)) }
+        item { PustakaTile("About DovyaL Music", "Versi 1.0.0 · dovyal.music", Icons.Rounded.Info, Color(0xFF9ADBC4)) }
     }
 }
 
 @Composable
 private fun LikedPage(tracks: List<AudioTrack>, onPlay: (AudioTrack) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Liked songs", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
+        item { Text("Lagu disukai", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold) }
         if (tracks.isEmpty()) item { Text("Lagu yang kamu sukai akan muncul di sini.", color = Soft) }
         items(tracks, key = { it.id }) { TrackRow(it, onPlay, true) }
     }
@@ -493,12 +493,12 @@ private fun SimplePage(title: String, subtitle: String, icon: androidx.compose.u
 @Composable
 private fun EmptyMusicCard(onScan: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Rounded.LibraryMusic, null, tint = Accent, modifier = Modifier.size(34.dp))
+        Icon(Icons.Rounded.PustakaMusic, null, tint = Accent, modifier = Modifier.size(34.dp))
         Spacer(Modifier.height(10.dp))
         Text("Belum ada musik", color = White, fontWeight = FontWeight.SemiBold)
         Text("Izinkan akses audio untuk membaca lagu di perangkat.", color = Soft, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onScan, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink)) { Text("Buka Library") }
+        Button(onClick = onScan, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink)) { Text("Buka Pustaka") }
     }
 }
 
@@ -535,9 +535,9 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
 @Composable
 private fun BottomNavigation(selected: String, backdrop: Backdrop, onSelect: (String) -> Unit) {
     val items = listOf(
-        Triple("Home", Icons.Rounded.Home, "Beranda"),
-        Triple("Search", Icons.Rounded.Search, "Cari"),
-        Triple("Library", Icons.Rounded.LibraryMusic, "Pustaka"),
+        Triple("Beranda", Icons.Rounded.Beranda, "Beranda"),
+        Triple("Cari", Icons.Rounded.Cari, "Cari"),
+        Triple("Pustaka", Icons.Rounded.PustakaMusic, "Pustaka"),
         Triple("You", Icons.Rounded.PersonOutline, "Kamu")
     )
 
@@ -635,7 +635,7 @@ private fun NowPlayingPage(
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassIcon(Icons.Rounded.KeyboardArrowDown, onClose)
                 Spacer(Modifier.weight(1f))
-                Text("NOW PLAYING", color = White.copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Text("SEDANG DIPUTAR", color = White.copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 GlassIcon(Icons.Rounded.MoreHoriz) { }
             }
@@ -685,7 +685,7 @@ private fun GlassIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onC
 }
 
 @Composable
-fun LibraryTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit = {}) {
+fun PustakaTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(43.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = .15f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint) }
         Spacer(Modifier.width(12.dp))
